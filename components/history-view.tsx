@@ -6,7 +6,14 @@ import { Button } from '@/components/ui/button'
 import { formatLongDate } from '@/lib/dates'
 import { type AppState, type DayRecord, exportBackup, importBackup } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { DayDetail } from './day-detail'
+
+type BackupPlugin = {
+  saveToDownloads(options: { fileName: string; content: string }): Promise<{ uri: string }>
+}
+
+const Backup = registerPlugin<BackupPlugin>('Backup')
 
 const STATUS_TEXT: Record<DayRecord['status'], string> = {
   complete: 'Completed',
@@ -21,14 +28,33 @@ export function HistoryView({ state, today }: { state: AppState; today: string }
   const fileRef = useRef<HTMLInputElement>(null)
   const days = Object.values(state.days).sort((a, b) => a.date.localeCompare(b.date))
 
-  const download = () => {
-    const blob = new Blob([exportBackup()], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `999-backup-${today}.json`
-    a.click()
-    URL.revokeObjectURL(url)
+  const download = async () => {
+    const fileName = `999-backup-${today}.json`
+    const content = exportBackup()
+
+    try {
+      if (Capacitor.isNativePlatform()) {
+        await Backup.saveToDownloads({ fileName, content })
+        setNotice(`Backup saved to Downloads as ${fileName}.`)
+        return
+      }
+
+      // Browser fallback for the web version. Delay revocation so the download
+      // has time to start (revoking immediately can cancel it in some browsers).
+      const blob = new Blob([content], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setNotice(`Your backup download was started: ${fileName}.`)
+    } catch (error) {
+      console.error('Backup export failed:', error)
+      setNotice('Could not save the backup. Please try again.')
+    }
   }
 
   const restore = async (file: File) => {
