@@ -12,6 +12,7 @@ const PLAN_NUDGE_TIME = '21:00'
 
 const KIND_TEXT: Record<PlanItem['kind'], string> = {
   goal: 'Goal',
+  gratitude: 'Gratitude',
   try: 'Something new',
   change: 'Changing in me',
 }
@@ -83,7 +84,7 @@ function buildNotifications(state: AppState, now: Date): LocalNotificationSchema
       // Never pass missing or malformed times to the native scheduler:
       // Capacitor can interpret an invalid date as an immediate reminder.
       if (item.done || !item.start || !item.end) continue
-      if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(item.start) || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(item.end)) continue
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(item.start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(item.end)) continue
 
       const at = dateAt(dateKey, item.start)
       if (Number.isNaN(at.getTime()) || at <= now) continue
